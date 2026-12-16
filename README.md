@@ -2,6 +2,7 @@
 
 A Decky Loader plugin for streaming Steam Deck gameplay to RTMP endpoints like Twitch, YouTube Live, Kick, and other streaming platforms.
 
+Forked from decky-streamer (URL's somewhere up top); just added my own YT presets for easier streaming
 Based on [decky-recorder-fork](https://github.com/SDH-Stewardship/decky-recorder-fork) by marissa999/safijari.
 
 ## Features
