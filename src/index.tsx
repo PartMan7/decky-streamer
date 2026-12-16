@@ -234,6 +234,14 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
 
   // Stream settings
   const [selectedPlatform, setSelectedPlatform] = useState("twitch");
+  const [presets, setPresets] = useState<SingleDropdownOption[]>([]);
+  const [selectedPreset, setSelectedPreset] = useState("");
+  const [streamTitle, setStreamTitle] = useState("");
+  const [streamDescription, setStreamDescription] = useState("");
+  const [defaultTitle, setDefaultTitle] = useState("");
+  const [defaultDescription, setDefaultDescription] = useState("");
+  const [ytAuthorized, setYtAuthorized] = useState(true);
+  const [ytAuthPrompt, setYtAuthPrompt] = useState("");
   const [customRtmpUrl, setCustomRtmpUrl] = useState("");
   const [streamKey, setStreamKey] = useState("");
   const [videoBitrate, setVideoBitrate] = useState(4500);
@@ -587,7 +595,7 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
       await serverAPI.callPluginMethod('clear_stream_error', {});
       
       setStreaming(true);
-      const result = await serverAPI.callPluginMethod('start_streaming', {});
+      const result = await serverAPI.callPluginMethod('start_streaming', selectedPlatform === "youtube" ? { preset: selectedPreset, title: streamTitle, description: streamDescription } : {});
       if (result.result) {
         logic.startBackgroundErrorMonitor();
         const platformOption = PLATFORM_OPTIONS.find(p => p.data === selectedPlatform);
@@ -704,6 +712,55 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
     }
   };
 
+  useEffect(() => {
+    if (selectedPlatform !== "youtube") return;
+    (async () => {
+      const res = await serverAPI.callPluginMethod('list_presets', {});
+      const list = ((res.result as { name: string }[]) || []).map(p => ({ data: p.name, label: p.name } as SingleDropdownOption));
+      setPresets(list);
+      if (list.length > 0 && !list.some(p => p.data === selectedPreset)) {
+        setSelectedPreset(list[0].data as string);
+      }
+      const auth = await serverAPI.callPluginMethod('youtube_auth_status', {});
+      setYtAuthorized(!!auth.result);
+    })();
+  }, [selectedPlatform]);
+
+  useEffect(() => {
+    if (!selectedPreset) return;
+    (async () => {
+      const res = await serverAPI.callPluginMethod('get_preset_defaults', { name: selectedPreset });
+      const d = res.result as { title: string, description: string };
+      setDefaultTitle(d.title);
+      setDefaultDescription(d.description);
+      setStreamTitle("");
+      setStreamDescription("");
+    })();
+  }, [selectedPreset]);
+
+  const youtubeSignIn = async () => {
+    const start = await serverAPI.callPluginMethod('youtube_auth_start', {});
+    const info = start.result as { user_code?: string, verification_url?: string, interval?: number, error?: string };
+    if (!info.user_code) {
+      setYtAuthPrompt(`Sign-in failed: ${info.error || "unknown error"}`);
+      return;
+    }
+    setYtAuthPrompt(`Go to ${info.verification_url} and enter ${info.user_code}`);
+    while (true) {
+      await new Promise(r => setTimeout(r, (info.interval || 5) * 1000));
+      const poll = (await serverAPI.callPluginMethod('youtube_auth_poll', {})).result as string;
+      if (poll === "authorized") {
+        setYtAuthorized(true);
+        setYtAuthPrompt("");
+        return;
+      }
+      if (poll !== "pending") {
+        setYtAuthPrompt(`Sign-in failed: ${poll}`);
+        return;
+      }
+    }
+  };
+
   const canStream = (): boolean => {
     const effectiveUrl = getEffectiveRtmpUrl();
     return effectiveUrl.length > 0 && streamKey.length > 0;
@@ -802,6 +859,43 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
   return (
     <div>
       <PanelSection title="Stream Control">
+        {selectedPlatform === "youtube" && presets.length > 0 && (
+          <>
+            <PanelSectionRow>
+              <Dropdown
+                rgOptions={presets}
+                selectedOption={presets.find(p => p.data === selectedPreset)?.data}
+                disabled={isStreaming}
+                onChange={(option) => setSelectedPreset(option.data as string)}
+              />
+            </PanelSectionRow>
+            <PanelSectionRow>
+              <TextField
+                label="Title"
+                placeholder={defaultTitle}
+                value={streamTitle}
+                disabled={isStreaming}
+                onChange={(e) => setStreamTitle(e.target.value)}
+              />
+            </PanelSectionRow>
+            <PanelSectionRow>
+              <TextField
+                label="Description"
+                placeholder={defaultDescription}
+                value={streamDescription}
+                disabled={isStreaming}
+                onChange={(e) => setStreamDescription(e.target.value)}
+              />
+            </PanelSectionRow>
+            {!ytAuthorized && (
+              <PanelSectionRow>
+                <ButtonItem layout="below" onClick={() => { youtubeSignIn(); }}>
+                  {ytAuthPrompt || "Sign in to YouTube"}
+                </ButtonItem>
+              </PanelSectionRow>
+            )}
+          </>
+        )}
         <PanelSectionRow>
           <ButtonItem
             layout="below"

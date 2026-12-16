@@ -57,7 +57,7 @@ mkdir -p tmp/decky-streamer
 
 cp -r dist tmp/decky-streamer/
 cp -r backend/out tmp/decky-streamer/bin
-cp main.py settings.py plugin.json package.json tmp/decky-streamer/
+cp main.py settings.py youtube.py plugin.json package.json tmp/decky-streamer/
 
 cd tmp
 zip -r ../decky-streamer.zip decky-streamer

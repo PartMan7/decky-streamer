@@ -114,6 +114,7 @@ zip: ## Create a zip file for sideloading via Decky (frontend only, uses system 
 	@cp -r ./backend/out ./tmp/zip/decky-streamer/bin 2>/dev/null || echo "Note: backend/out not found - plugin will use system GStreamer"
 	@cp ./main.py ./tmp/zip/decky-streamer/
 	@cp ./settings.py ./tmp/zip/decky-streamer/
+	@cp ./youtube.py ./tmp/zip/decky-streamer/
 	@cp ./plugin.json ./tmp/zip/decky-streamer/
 	@cp ./package.json ./tmp/zip/decky-streamer/
 	@cd ./tmp/zip && zip -r ../decky-streamer.zip decky-streamer
@@ -129,6 +130,7 @@ zip-full: ## Create a zip with bundled GStreamer libs (requires Docker)
 	@cp -r ./backend/out ./tmp/zip/decky-streamer/bin
 	@cp ./main.py ./tmp/zip/decky-streamer/
 	@cp ./settings.py ./tmp/zip/decky-streamer/
+	@cp ./youtube.py ./tmp/zip/decky-streamer/
 	@cp ./plugin.json ./tmp/zip/decky-streamer/
 	@cp ./package.json ./tmp/zip/decky-streamer/
 	@cd ./tmp/zip && zip -r ../decky-streamer.zip decky-streamer

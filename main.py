@@ -8,12 +8,14 @@ import json
 from pathlib import Path
 from urllib.parse import urlparse
 from settings import SettingsManager
+import youtube
 import decky_plugin
 import logging
 from logging.handlers import RotatingFileHandler
 
 # Get environment variable
 settingsDir = os.environ["DECKY_PLUGIN_SETTINGS_DIR"]
+PRESETS_DIR = Path(settingsDir) / "stream-presets"
 
 import asyncio
 
@@ -809,12 +811,36 @@ class Plugin:
 
             await asyncio.sleep(2)
 
-    async def start_streaming(self):
+    async def list_presets(self):
+        return youtube.scan_presets(PRESETS_DIR)
+
+    async def get_preset_defaults(self, name: str):
+        return youtube.preset_defaults(PRESETS_DIR, name)
+
+    async def youtube_auth_status(self):
+        return youtube.YouTubeClient(PRESETS_DIR).is_authorized()
+
+    async def youtube_auth_start(self):
+        self._youtube = youtube.YouTubeClient(PRESETS_DIR)
+        try:
+            return await asyncio.to_thread(self._youtube.auth_start)
+        except Exception as e:
+            logger.error(f"YouTube auth start failed: {e}")
+            return {"error": str(e)}
+
+    async def youtube_auth_poll(self):
+        try:
+            return await asyncio.to_thread(self._youtube.auth_poll)
+        except Exception as e:
+            logger.error(f"YouTube auth poll failed: {e}")
+            return f"error: {e}"
+
+    async def start_streaming(self, preset: str = "", title: str = "", description: str = ""):
         """Start the RTMP streaming process"""
         async with Plugin._get_stream_lock(self):
-            return await Plugin._start_streaming_locked(self)
+            return await Plugin._start_streaming_locked(self, preset, title, description)
 
-    async def _start_streaming_locked(self):
+    async def _start_streaming_locked(self, preset: str = "", title: str = "", description: str = ""):
         """Internal start_streaming implementation; caller must hold _stream_lock."""
         try:
             logger.info("Starting stream")
@@ -840,6 +866,20 @@ class Plugin:
             if not effective_url or not self._streamKey:
                 logger.error("No RTMP URL or stream key configured")
                 return False
+
+            if preset and self._platform == "youtube":
+                defaults = youtube.preset_defaults(PRESETS_DIR, preset)
+                image = next((p["image"] for p in youtube.scan_presets(PRESETS_DIR) if p["name"] == preset), None)
+                try:
+                    await asyncio.to_thread(
+                        youtube.YouTubeClient(PRESETS_DIR).create_broadcast,
+                        self._streamKey.strip(),
+                        title or defaults["title"],
+                        description or defaults["description"],
+                        image,
+                    )
+                except Exception as e:
+                    logger.error(f"YouTube broadcast setup failed: {e}")
 
             await Plugin.clear_rogue_gst_processes(self)
 

@@ -100,6 +100,19 @@ make it
 
 5. Press "Start Streaming" to go live!
 
+## YouTube Stream Presets
+
+With the platform set to YouTube, a preset dropdown, title, and description appear in Stream Control. Starting a stream creates a new unlisted broadcast bound to your stream key (auto-starts and auto-stops with ingest).
+
+Put these in `<DECKY_PLUGIN_SETTINGS_DIR>/stream-presets/` (usually `~/homebrew/settings/decky-streamer/stream-presets/`):
+
+- `<Name>.png|jpg|jpeg`: one preset per image; used as the thumbnail.
+- `title.txt`: title template, `$TITLE` is replaced by the preset name (e.g. `[$TITLE] Streaming`).
+- `description.txt`: default description. `<Name>.txt` overrides it for that preset.
+- `youtube_client.json`: `{"client_id": "...", "client_secret": "..."}` from a Google Cloud OAuth client of type "TVs and Limited Input devices" (YouTube Data API v3 enabled). Publish the consent screen ("In production") to avoid 7-day token expiry.
+
+Tap "Sign in to YouTube" once, then enter the shown code at google.com/device on your phone. Title/description fields override the defaults shown as placeholders.
+
 ## Platform RTMP URLs
 
 The plugin includes built-in presets for these platforms:
