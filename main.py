@@ -8,8 +8,9 @@ import json
 from pathlib import Path
 from urllib.parse import urlparse
 from settings import SettingsManager
-import youtube
 import decky_plugin
+sys.path.append(decky_plugin.DECKY_PLUGIN_DIR)
+import youtube
 import logging
 from logging.handlers import RotatingFileHandler
 
@@ -2052,6 +2053,7 @@ class Plugin:
         }
 
     async def _main(self):
+        logger.info(f"_main start, python {sys.version.split()[0]}, psutil loaded: {'psutil' in sys.modules}")
         _ensure_std_log_files()
         _reset_gst_registry_cache()
         env = get_pulse_env()
@@ -2063,6 +2065,7 @@ class Plugin:
         if self._watchdog_task is None or self._watchdog_task.done():
             self._watchdog_task = loop.create_task(Plugin.watchdog(self))
         await Plugin.loadConfig(self)
+        logger.info("_main complete, config loaded")
         return
 
     async def _unload(self):
