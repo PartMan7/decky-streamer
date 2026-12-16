@@ -240,6 +240,7 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
   const [streamDescription, setStreamDescription] = useState("");
   const [defaultTitle, setDefaultTitle] = useState("");
   const [defaultDescription, setDefaultDescription] = useState("");
+  const [thumbnail, setThumbnail] = useState("");
   const [ytAuthorized, setYtAuthorized] = useState(true);
   const [ytAuthPrompt, setYtAuthPrompt] = useState("");
   const [customRtmpUrl, setCustomRtmpUrl] = useState("");
@@ -733,6 +734,8 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
       const d = res.result as { title: string, description: string };
       setDefaultTitle(d.title);
       setDefaultDescription(d.description);
+      const thumb = await serverAPI.callPluginMethod('get_preset_thumbnail', { name: selectedPreset });
+      setThumbnail(thumb.result as string);
       setStreamTitle("");
       setStreamDescription("");
     })();
@@ -869,6 +872,11 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
                 onChange={(option) => setSelectedPreset(option.data as string)}
               />
             </PanelSectionRow>
+            {thumbnail && (
+              <PanelSectionRow>
+                <img src={thumbnail} style={{ width: "100%", borderRadius: "4px" }} />
+              </PanelSectionRow>
+            )}
             <PanelSectionRow>
               <TextField
                 label="Title"

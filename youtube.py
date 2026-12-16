@@ -1,5 +1,6 @@
 import json
 import mimetypes
+import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -9,6 +10,8 @@ from pathlib import Path
 SCOPE = "https://www.googleapis.com/auth/youtube"
 API = "https://www.googleapis.com/youtube/v3"
 IMAGE_EXTS = {".png", ".jpg", ".jpeg"}
+SYSTEM_CA = "/etc/ssl/certs/ca-certificates.crt"  # Decky's embedded Python can't find SteamOS's CA bundle
+SSL_CONTEXT = ssl.create_default_context(cafile=SYSTEM_CA if Path(SYSTEM_CA).exists() else None)
 
 
 def _request(url, data=None, headers=None, form=False):
@@ -21,7 +24,7 @@ def _request(url, data=None, headers=None, form=False):
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=30, context=SSL_CONTEXT) as resp:
             body = resp.read()
     except urllib.error.HTTPError as e:
         body = e.read()

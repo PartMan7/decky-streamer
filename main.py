@@ -5,6 +5,7 @@ import subprocess
 import signal
 import time
 import json
+import base64
 from pathlib import Path
 from urllib.parse import urlparse
 from settings import SettingsManager
@@ -814,6 +815,11 @@ class Plugin:
 
     async def list_presets(self):
         return youtube.scan_presets(PRESETS_DIR)
+
+    async def get_preset_thumbnail(self, name: str):
+        image = next((p["image"] for p in youtube.scan_presets(PRESETS_DIR) if p["name"] == name), None)
+        mime = "image/png" if image.lower().endswith(".png") else "image/jpeg"
+        return f"data:{mime};base64," + base64.b64encode(Path(image).read_bytes()).decode()
 
     async def get_preset_defaults(self, name: str):
         return youtube.preset_defaults(PRESETS_DIR, name)
