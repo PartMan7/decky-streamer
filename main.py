@@ -628,6 +628,7 @@ class Plugin:
     _health_process = None  # psutil.Process for the gst subprocess, reused so cpu_percent() has a baseline
     _watchdog_tick: int = 0
     _user_requested_stop: bool = False
+    _paused: bool = False
     _recovery_pending: bool = False
     _capture_backend_preference: str = "pipewire"  # pipewire | ximagesrc
     _recovery_attempts: int = 0
@@ -868,7 +869,7 @@ class Plugin:
                 logger.info("Error: Already streaming")
                 return False
 
-            if preset and self._platform == "youtube":
+            if preset and self._platform == "youtube" and not self._paused:
                 defaults = youtube.preset_defaults(PRESETS_DIR, preset)
                 image = next((p["image"] for p in youtube.scan_presets(PRESETS_DIR) if p["name"] == preset), None)
                 try:
@@ -881,6 +882,7 @@ class Plugin:
                     )
                 except Exception as e:
                     logger.error(f"YouTube broadcast setup failed: {e}")
+            self._paused = False
 
             # Check for valid RTMP URL based on platform
             effective_url = build_rtmp_url(self._platform, self._customRtmpUrl, self._streamKey)
@@ -1217,6 +1219,21 @@ class Plugin:
         except (ProcessLookupError, OSError):
             pass
 
+    async def pause_stream(self):
+        """Stop ingest but keep the YouTube broadcast so start_streaming reconnects to it"""
+        self._paused = True
+        await Plugin.stop_streaming(self)
+
+    async def end_stream(self):
+        """Stop ingest and end the YouTube broadcast"""
+        self._paused = False
+        await Plugin.stop_streaming(self)
+        if self._platform == "youtube":
+            try:
+                await asyncio.to_thread(youtube.YouTubeClient(PRESETS_DIR).end_active_broadcasts)
+            except Exception as e:
+                logger.error(f"YouTube end broadcast failed: {e}")
+
     async def stop_streaming(self):
         """Stop the streaming process"""
         async with Plugin._get_stream_lock(self):
@@ -1372,6 +1389,7 @@ class Plugin:
         is_active = await Plugin.is_streaming(self)
         return {
             "streaming": is_active,
+            "paused": self._paused,
             "error": self._stream_error,
             "error_message": self._last_error_message,
             "duration": await Plugin.get_stream_duration(self) if is_active else 0
@@ -1411,7 +1429,7 @@ class Plugin:
         source_arg = f"source={audio_device_output}.monitor" if audio_device_output and audio_device_output != "auto" else ""
         get_cmd_output(
             f"pactl load-module module-loopback {source_arg} sink={self._deckySinkModuleName} "
-            f"latency_msec=30 adjust_time=0 source_dont_move=true sink_dont_move=true "
+            f"latency_msec=120 adjust_time=0 source_dont_move=true sink_dont_move=true "
             f"sink_input_properties=\"target.object='{self._deckySinkModuleName}' node.passive=true\""
         )
 

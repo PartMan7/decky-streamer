@@ -119,9 +119,28 @@ class YouTubeClient:
             raise RuntimeError(res.get("error_description") or res.get("error") or str(res))
         return res["access_token"]
 
+    def end_active_broadcasts(self):
+        auth = {"Authorization": f"Bearer {self._access_token()}"}
+        active = _request(
+            f"{API}/liveBroadcasts?" + urllib.parse.urlencode({"part": "id", "broadcastStatus": "active", "maxResults": 50}),
+            headers=auth,
+        )
+        if "error" in active:
+            raise RuntimeError(active["error"].get("message", str(active["error"])))
+        for item in active.get("items", []):
+            ended = _request(
+                f"{API}/liveBroadcasts/transition?" + urllib.parse.urlencode({"id": item["id"], "broadcastStatus": "complete", "part": "status"}),
+                b"",
+                auth,
+            )
+            if "error" in ended:
+                raise RuntimeError(ended["error"].get("message", str(ended["error"])))
+
     def create_broadcast(self, stream_key, title, description, image_path=None):
         """Create a broadcast bound to the stream with this key (or the account's first stream, creating one if none).
+        Ends any still-active broadcast first so ingest isn't routed to it.
         Auto-starts when ingest begins. Returns (broadcast id, stream key)."""
+        self.end_active_broadcasts()
         token = self._access_token()
         auth = {"Authorization": f"Bearer {token}"}
 

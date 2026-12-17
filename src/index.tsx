@@ -218,6 +218,7 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isStreaming, setStreaming] = useState(false);
+  const [isPaused, setPaused] = useState(false);
   const [streamDuration, setStreamDuration] = useState(0);
   const [streamError, setStreamError] = useState(false);
   const [streamErrorMessage, setStreamErrorMessage] = useState("");
@@ -610,13 +611,22 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
       }
     } else {
       logic.stopBackgroundErrorMonitor();
-      logic.clearNotifiedError();
-      await serverAPI.callPluginMethod('stop_streaming', {});
+      await serverAPI.callPluginMethod('pause_stream', {});
       setStreaming(false);
-      setStreamError(false);
-      setStreamErrorMessage("");
-      logic.notify("Stream Ended", 1500, "Stream has been stopped");
+      setPaused(true);
+      logic.notify("Stream Paused", 1500, "Resume to reconnect");
     }
+  };
+
+  const endStreamPress = async () => {
+    logic.stopBackgroundErrorMonitor();
+    logic.clearNotifiedError();
+    await serverAPI.callPluginMethod('end_stream', {});
+    setStreaming(false);
+    setPaused(false);
+    setStreamError(false);
+    setStreamErrorMessage("");
+    logic.notify("Stream Ended", 1500, "Stream has been ended");
   };
 
   const microphoneToggled = async () => {
@@ -708,9 +718,9 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
 
   const getStreamButtonText = (): string => {
     if (!isStreaming) {
-      return "Start Streaming";
+      return isPaused ? "Resume Streaming" : "Start Streaming";
     } else {
-      return "Stop Streaming";
+      return "Pause Stream";
     }
   };
 
@@ -796,9 +806,10 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
       try {
         const status = await serverAPI.callPluginMethod('get_stream_status', {});
         if (cancelled) return;
-        const statusResult = status.result as { streaming: boolean; error: boolean; error_message: string; duration: number } | null;
+        const statusResult = status.result as { streaming: boolean; paused: boolean; error: boolean; error_message: string; duration: number } | null;
         
         if (statusResult) {
+          setPaused(statusResult.paused);
           // Update streaming state if it changed (e.g., process crashed)
           if (statusResult.streaming !== isStreaming) {
             setStreaming(statusResult.streaming);
@@ -919,6 +930,14 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
             {getStreamButtonText()}
           </ButtonItem>
         </PanelSectionRow>
+
+        {(isStreaming || isPaused) && (
+          <PanelSectionRow>
+            <ButtonItem layout="below" onClick={() => { endStreamPress(); }}>
+              End Stream
+            </ButtonItem>
+          </PanelSectionRow>
+        )}
 
         {isStreaming && (
           <PanelSectionRow>
