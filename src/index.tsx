@@ -118,6 +118,7 @@ class DeckyStreamerLogic {
   private errorMonitorInterval: ReturnType<typeof setInterval> | null = null;
   private errorMonitorInFlight: boolean = false;
   private lastNotifiedError: string = "";
+  selectedPreset: string = "";
 
   constructor(serverAPI: ServerAPI) {
     this.serverAPI = serverAPI;
@@ -235,7 +236,7 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
   // Stream settings
   const [selectedPlatform, setSelectedPlatform] = useState("twitch");
   const [presets, setPresets] = useState<SingleDropdownOption[]>([]);
-  const [selectedPreset, setSelectedPreset] = useState("");
+  const [selectedPreset, setSelectedPreset] = useState(logic.selectedPreset);
   const [streamTitle, setStreamTitle] = useState("");
   const [streamDescription, setStreamDescription] = useState("");
   const [defaultTitle, setDefaultTitle] = useState("");
@@ -871,7 +872,10 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
                 selectedOption={presets.find(p => p.data === selectedPreset) || presets[0]}
                 strDefaultLabel={(presets.find(p => p.data === selectedPreset) || presets[0]).label as string}
                 disabled={isStreaming}
-                onChange={(option) => setSelectedPreset(option.data as string)}
+                onChange={(option) => {
+                  logic.selectedPreset = option.data as string;
+                  setSelectedPreset(logic.selectedPreset);
+                }}
               />
             </PanelSectionRow>
             {thumbnail && (
