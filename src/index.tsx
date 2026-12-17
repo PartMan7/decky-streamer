@@ -867,7 +867,8 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
             <PanelSectionRow>
               <Dropdown
                 rgOptions={presets}
-                selectedOption={presets.find(p => p.data === selectedPreset)?.data}
+                selectedOption={presets.find(p => p.data === selectedPreset) || presets[0]}
+                strDefaultLabel={(presets.find(p => p.data === selectedPreset) || presets[0]).label as string}
                 disabled={isStreaming}
                 onChange={(option) => setSelectedPreset(option.data as string)}
               />
