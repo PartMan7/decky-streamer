@@ -152,7 +152,7 @@ class YouTubeClient:
                     "description": description,
                     "scheduledStartTime": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 },
-                "status": {"privacyStatus": "unlisted", "selfDeclaredMadeForKids": False},
+                "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False},
                 "contentDetails": {"enableAutoStart": True, "enableAutoStop": True},
             },
             auth,
