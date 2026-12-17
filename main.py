@@ -868,25 +868,25 @@ class Plugin:
                 logger.info("Error: Already streaming")
                 return False
 
-            # Check for valid RTMP URL based on platform
-            effective_url = build_rtmp_url(self._platform, self._customRtmpUrl, self._streamKey)
-            if not effective_url or not self._streamKey:
-                logger.error("No RTMP URL or stream key configured")
-                return False
-
             if preset and self._platform == "youtube":
                 defaults = youtube.preset_defaults(PRESETS_DIR, preset)
                 image = next((p["image"] for p in youtube.scan_presets(PRESETS_DIR) if p["name"] == preset), None)
                 try:
-                    await asyncio.to_thread(
+                    _, self._streamKey = await asyncio.to_thread(
                         youtube.YouTubeClient(PRESETS_DIR).create_broadcast,
-                        self._streamKey.strip(),
+                        (self._streamKey or "").strip(),
                         title or defaults["title"],
                         description or defaults["description"],
                         image,
                     )
                 except Exception as e:
                     logger.error(f"YouTube broadcast setup failed: {e}")
+
+            # Check for valid RTMP URL based on platform
+            effective_url = build_rtmp_url(self._platform, self._customRtmpUrl, self._streamKey)
+            if not effective_url or not self._streamKey:
+                logger.error("No RTMP URL or stream key configured")
+                return False
 
             await Plugin.clear_rogue_gst_processes(self)
 

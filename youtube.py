@@ -120,21 +120,29 @@ class YouTubeClient:
         return res["access_token"]
 
     def create_broadcast(self, stream_key, title, description, image_path=None):
-        """Create a broadcast bound to the stream with this key. Auto-starts when ingest begins."""
+        """Create a broadcast bound to the stream with this key (or the account's first stream, creating one if none).
+        Auto-starts when ingest begins. Returns (broadcast id, stream key)."""
         token = self._access_token()
         auth = {"Authorization": f"Bearer {token}"}
 
         streams = _request(
             f"{API}/liveStreams?" + urllib.parse.urlencode({"part": "id,cdn", "mine": "true", "maxResults": 50}),
             headers=auth,
-        )
-        stream_id = next(
-            (s["id"] for s in streams.get("items", [])
-             if s["cdn"]["ingestionInfo"]["streamName"] == stream_key),
-            None,
-        )
-        if not stream_id:
-            raise RuntimeError("No YouTube live stream matches the configured stream key")
+        ).get("items", [])
+        stream = next((s for s in streams if s["cdn"]["ingestionInfo"]["streamName"] == stream_key), None) or next(iter(streams), None)
+        if not stream:
+            stream = _request(
+                f"{API}/liveStreams?part=snippet,cdn",
+                {
+                    "snippet": {"title": "Decky"},
+                    "cdn": {"frameRate": "variable", "ingestionType": "rtmp", "resolution": "variable"},
+                },
+                auth,
+            )
+            if "error" in stream:
+                raise RuntimeError(stream["error"].get("message", str(stream["error"])))
+        stream_id = stream["id"]
+        stream_key = stream["cdn"]["ingestionInfo"]["streamName"]
 
         broadcast = _request(
             f"{API}/liveBroadcasts?part=snippet,status,contentDetails",
@@ -169,4 +177,4 @@ class YouTubeClient:
             )
             if "error" in thumb:
                 raise RuntimeError("Thumbnail: " + thumb["error"].get("message", str(thumb["error"])))
-        return broadcast["id"]
+        return broadcast["id"], stream_key

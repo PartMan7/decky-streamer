@@ -585,7 +585,7 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
         logic.notify("Error", 2000, "Please configure RTMP URL first");
         return;
       }
-      if (!streamKey) {
+      if (!streamKey && !(selectedPlatform === "youtube" && ytAuthorized && selectedPreset)) {
         logic.notify("Error", 2000, "Please enter your stream key");
         return;
       }
@@ -766,6 +766,7 @@ const DeckyStreamer: VFC<{ serverAPI: ServerAPI, logic: DeckyStreamerLogic }> = 
 
   const canStream = (): boolean => {
     const effectiveUrl = getEffectiveRtmpUrl();
+    if (selectedPlatform === "youtube" && ytAuthorized && selectedPreset) return true;
     return effectiveUrl.length > 0 && streamKey.length > 0;
   };
 
